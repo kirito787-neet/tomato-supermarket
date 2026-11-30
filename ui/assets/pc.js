@@ -22,7 +22,7 @@
     const THEME_KEY = "novelapi_theme_v4"; // shared with the original pages
     const SHELF_KEY = "fqpc_shelf_v1";
     const PREFS_KEY = "fqpc_prefs_v1";
-    const VERSION = "1.0.0";
+    const VERSION = "1.0.1";
 
     const PAGES = {
         "/index.html": { key: "home", chrome: "app", title: "发现" },

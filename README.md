@@ -6,7 +6,7 @@
 
 番茄小说的 **Windows 桌面客户端**。单个 exe，双击即用——**小说 · 听书 · 短剧 · 漫剧 · 漫画**，一个客户端全都要。
 
-- **11.4 MB**，零运行时依赖（系统自带 WebView2，不用装任何东西）
+- 系统自带 WebView2，应用双击即可运行
 - **不安装、不注册、不写注册表**；删掉数据目录就是完全卸载
 - 业务核心与 Android 版**同源**：同一个 `fqapi_core`，同一条签名 / 设备池 / CENC 解密 / 选流链路，不是另写一套
 
@@ -85,10 +85,7 @@
 
 ### 1. 下载
 
-从 [Releases v1.0.0](https://github.com/vdnight89/tomato-supermarket/releases/tag/v1.0.0) 下载 **`tomato-supermarket-v1.0.0.exe`**（11.4 MB）。
-
-> GitHub 的 Release 资产名不接受非 ASCII 字符，所以下载到的文件名是 `tomato-supermarket-v1.0.0.exe`。
-> 双击运行后，窗口标题和任务栏显示的产品名是 **番茄超市**。
+从 [Releases v1.0.1](https://github.com/kirito787-neet/tomato-supermarket/releases/tag/v1.0.1) 下载 **`tomato-supermarket-v1.0.1.exe`**。双击运行后，窗口标题和任务栏显示的产品名是 **番茄超市**。
 
 ### 2. 双击运行
 
@@ -101,7 +98,7 @@
 Release 里同时提供 `SHA256SUMS`，其中的文件名与资产名一致：
 
 ```powershell
-Get-FileHash .\tomato-supermarket-v1.0.0.exe -Algorithm SHA256
+Get-FileHash .\tomato-supermarket-v1.0.1.exe -Algorithm SHA256
 # 与 SHA256SUMS 里的值一致即未被篡改
 ```
 
