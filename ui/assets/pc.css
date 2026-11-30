@@ -305,7 +305,6 @@ body[data-pc-chrome="immersive"] .wrap {
 }
 
 /* Wider windows show more cards per row instead of stretching each one. */
-body[data-pc-shell] .results,
 body[data-pc-shell] .grid {
     grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
     gap: var(--pc-gap);
