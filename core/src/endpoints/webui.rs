@@ -44,7 +44,7 @@ fn write_web_upstream_result(result: &Value, transform: Option<fn(&Value) -> Val
     web_json(200, &web_ok(data))
 }
 
-pub async fn handle(server: &Server, path: &str, q: &Params) -> Response {
+pub async fn handle(server: &Server, path: &str, method: &str, q: &Params) -> Response {
     let action = path
         .trim_start_matches("/api/")
         .split('/')
@@ -53,6 +53,13 @@ pub async fn handle(server: &Server, path: &str, q: &Params) -> Response {
         .to_string();
     // The dispatcher passes only the query; recover the action from __path__.
     match action.as_str() {
+        "account" => {
+            let rest = path
+                .trim_start_matches("/api/account")
+                .trim_matches('/')
+                .to_string();
+            super::account::handle(server, &rest, method, q).await
+        }
         "search" => handle_web_search(server, q).await,
         "detail" => handle_web_detail(server, q).await,
         "directory" => handle_web_directory(server, q).await,

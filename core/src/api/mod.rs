@@ -163,10 +163,12 @@ pub(crate) async fn init_core(
         &filter_path,
         &root.to_string_lossy(),
     )?);
+    let account = crate::account::AccountManager::new(root.join("account.json"))?;
 
     let ctx = Arc::new(Ctx {
         up,
         pool,
+        account,
         cfg: cfg.clone(),
         src_dir: src_dir.to_string_lossy().into_owned(),
         web_dir: web_dir.to_string_lossy().into_owned(),

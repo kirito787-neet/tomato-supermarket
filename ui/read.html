@@ -929,7 +929,10 @@
         function normalizeDirectory(payload) {
             if (sourceKey === "番茄") return flattenVolumes(payload?.data?.data?.chapterListWithVolume).map(item => ({
                 id: String(item.itemId ?? item.id ?? ""),
-                title: item.title || item.chapterName || "未命名章节"
+                title: item.title || item.chapterName || "未命名章节",
+                // The cloud progress endpoint uses the site's own chapter
+                // number, not the array offset. Keep it when upstream sends it.
+                order: Number(item.realChapterOrder ?? item.order ?? 0) || 0
             })).filter(item => item.id);
             return [];
         }
@@ -1065,7 +1068,10 @@
 
         function renderChapter(chapter) {
             const content = chapter.content || "";
-            const looksLikeHTML = sourceKey === "番茄" || /<(?!br\s*\/?>)[a-z][\w-]*[\s\S]*?>/i.test(content);
+            // 番茄正文是纯文本 + 换行，不是 HTML。曾经按 source 强制走 HTML
+            // 路径，换行被折叠成空格，整章挤成一段、丢失首行缩进。只有真正
+            // 含标签的内容才走 HTML 路径；<br> 单独出现时交给文本路径处理。
+            const looksLikeHTML = /<(?!br\s*\/?>)[a-z][\w-]*[\s\S]*?>/i.test(content);
             setReady();
             if (looksLikeHTML) {
                 renderHTMLContent(content, chapter.title);
@@ -1167,6 +1173,20 @@
                 rememberLastChapter();
                 updateNavigationState();
                 updateURL();
+                if (window.FQPC) {
+                    FQPC.track({
+                        source,
+                        id: bookId,
+                        tab,
+                        chapter: itemId,
+                        chapterTitle: chapter.title || "",
+                        index: currentIndex
+                    });
+                    if (source === "番茄" && FQPC.account) {
+                        const order = chapterList[currentIndex]?.order || currentIndex + 1;
+                        FQPC.account.reportProgress(bookId, itemId, order);
+                    }
+                }
                 window.scrollTo({ top: 0, behavior: "smooth" });
             } catch (error) {
                 if (generation !== chapterGeneration) return;

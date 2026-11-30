@@ -17,6 +17,7 @@
 // See docs/migration/rust-migration-contracts.md for the behaviour contract and
 // docs/rust-migration-progress.md for the current verification state.
 
+pub mod account;
 pub mod api;
 pub mod config;
 pub mod core_log;

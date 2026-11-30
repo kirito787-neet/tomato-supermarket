@@ -1329,7 +1329,7 @@ dependencies = [
 
 [[package]]
 name = "fqpc"
-version = "1.0.1"
+version = "1.1.0"
 dependencies = [
  "fqapi_core",
  "log",

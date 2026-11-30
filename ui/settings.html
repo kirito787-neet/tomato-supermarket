@@ -29,6 +29,8 @@
 
         * { box-sizing: border-box; }
 
+        [hidden] { display: none !important; }
+
         body {
             margin: 0;
             background: var(--bg);
@@ -66,6 +68,55 @@
         }
 
         .keys span { color: var(--sub); }
+
+        .pc-account-name { display: block; font-weight: 600; }
+
+        .pc-modal {
+            position: fixed;
+            inset: 0;
+            z-index: 80;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            padding: 20px;
+            background: rgba(10, 15, 22, 0.55);
+            backdrop-filter: blur(3px);
+        }
+
+        .pc-modal[hidden] { display: none; }
+
+        .pc-modal-card {
+            width: min(360px, calc(100vw - 40px));
+            padding: 22px;
+            border: 1px solid var(--line);
+            border-radius: 16px;
+            background: var(--card);
+            box-shadow: var(--shadow);
+            text-align: center;
+        }
+
+        .pc-modal-card h3 { margin: 0 0 6px; font-size: 17px; }
+
+        .pc-modal-card p {
+            margin: 0 0 14px;
+            color: var(--sub);
+            font-size: 13px;
+            line-height: 1.6;
+        }
+
+        .qr-box {
+            width: 224px;
+            height: 224px;
+            margin: 0 auto 14px;
+            display: grid;
+            place-items: center;
+            overflow: hidden;
+            border: 1px solid var(--line);
+            border-radius: 12px;
+            background: #fff;
+        }
+
+        .qr-box img { width: 100%; height: 100%; object-fit: contain; }
     </style>
     <link rel="stylesheet" href="/assets/pc.css">
     <script src="/assets/pc.js"></script>
@@ -119,12 +170,32 @@
             <div class="pc-section-head"><h2>书架</h2></div>
             <div class="pc-panel">
                 <div class="pc-row">
-                    <label>清空本地记录<span class="pc-row-hint">删除阅读历史与收藏，不影响已下载的缓存文件</span></label>
+                    <label>清空本地记录<span class="pc-row-hint">删除阅读历史与收藏，不影响已下载缓存；登录状态下云端书架会在下次同步时恢复</span></label>
                     <button class="pc-btn" id="clearShelf" type="button">清空</button>
                 </div>
                 <div class="pc-row">
                     <label>当前记录</label>
                     <span class="pc-value" id="shelfCount"></span>
+                </div>
+            </div>
+        </section>
+
+        <section class="pc-section">
+            <div class="pc-section-head"><h2>番茄账号</h2></div>
+            <div class="pc-panel">
+                <div class="pc-row" id="accountSignedOut">
+                    <label>登录状态<span class="pc-row-hint">扫码登录后可同步番茄账号的小说书架与阅读进度</span></label>
+                    <button class="pc-btn primary" id="loginBtn" type="button">扫码登录</button>
+                </div>
+                <div id="accountSignedIn" hidden>
+                    <div class="pc-row">
+                        <label><span class="pc-account-name" id="accountName">已登录</span><span class="pc-row-hint" id="accountHint"></span></label>
+                        <button class="pc-btn" id="logoutBtn" type="button">退出登录</button>
+                    </div>
+                    <div class="pc-row">
+                        <label>同步<span class="pc-row-hint" id="syncHint">尚未同步</span></label>
+                        <button class="pc-btn" id="syncBtn" type="button">立即同步</button>
+                    </div>
                 </div>
             </div>
         </section>
@@ -153,7 +224,7 @@
                     <span class="pc-value" id="versionValue"></span>
                 </div>
                 <div class="pc-row">
-                    <label>数据目录<span class="pc-row-hint">设备池、图片缓存与日志都放在这里</span></label>
+                    <label>数据目录<span class="pc-row-hint">设备池、账号会话、图片缓存与日志都放在这里</span></label>
                     <span class="pc-value" id="homeValue"></span>
                 </div>
                 <div class="pc-row">
@@ -162,6 +233,15 @@
                 </div>
             </div>
         </section>
+    </div>
+
+    <div class="pc-modal" id="qrModal" hidden>
+        <div class="pc-modal-card">
+            <h3>扫码登录</h3>
+            <p id="qrHint">正在获取二维码…</p>
+            <div class="qr-box"><img id="qrImage" alt="登录二维码"></div>
+            <button class="pc-btn" id="qrClose" type="button">取消</button>
+        </div>
     </div>
 
     <script>
@@ -219,9 +299,122 @@
             FQPC.toast("已清空书架");
         });
 
+        const accountSignedOut = $("accountSignedOut");
+        const accountSignedIn = $("accountSignedIn");
+        const qrModal = $("qrModal");
+        const qrImage = $("qrImage");
+        const qrHint = $("qrHint");
+        let qrTimer = 0;
+
+        function formatSyncTime(ts) {
+            const when = new Date(ts);
+            const time = `${String(when.getHours()).padStart(2, "0")}:${String(when.getMinutes()).padStart(2, "0")}`;
+            if (when.toDateString() === new Date().toDateString()) return `今天 ${time}`;
+            return `${when.getMonth() + 1}月${when.getDate()}日 ${time}`;
+        }
+
+        function paintAccount(state) {
+            const on = Boolean(state && state.logged_in);
+            accountSignedOut.hidden = on;
+            accountSignedIn.hidden = !on;
+            $("accountName").textContent = on ? ((state.user && state.user.name) || "已登录") : "已登录";
+            $("accountHint").textContent = on
+                ? ((state.user && state.user.is_vip)
+                    ? "VIP 账号"
+                    : (state.user && state.user.desc) || "已登录")
+                : "";
+            const last = FQPC.account.lastSync();
+            $("syncHint").textContent = last ? `上次同步：${formatSyncTime(last)}` : "尚未同步";
+        }
+
+        async function refreshAccount() {
+            try {
+                paintAccount(await FQPC.account.status());
+            } catch (_) {
+                // A failed status check must not break the settings page.
+            }
+        }
+
+        async function syncNow() {
+            $("syncBtn").disabled = true;
+            $("syncHint").textContent = "同步中…";
+            try {
+                const result = await FQPC.account.sync();
+                $("syncHint").textContent = `已同步 ${result.count} 本 · ${formatSyncTime(result.at)}`;
+                paintShelf();
+                FQPC.toast("书架与阅读进度已同步");
+            } catch (error) {
+                $("syncHint").textContent = error.message;
+                FQPC.toast(error.message);
+                if (/登录/.test(error.message)) await refreshAccount();
+            } finally {
+                $("syncBtn").disabled = false;
+            }
+        }
+
+        async function pollLogin() {
+            window.clearTimeout(qrTimer);
+            if (qrModal.hidden) return;
+            try {
+                const state = await FQPC.account.pollQr();
+                if (state.stage === "success") {
+                    qrModal.hidden = true;
+                    qrHint.textContent = "";
+                    FQPC.toast("登录成功");
+                    await refreshAccount();
+                    await syncNow();
+                    return;
+                }
+                if (state.stage === "expired" || state.stage === "error") {
+                    qrHint.textContent = state.message;
+                    return;
+                }
+                qrHint.textContent = state.message || "等待扫码…";
+                if (qrModal.hidden) return;
+                qrTimer = window.setTimeout(pollLogin, 2000);
+            } catch (error) {
+                qrHint.textContent = error.message;
+                if (qrModal.hidden) return;
+                qrTimer = window.setTimeout(pollLogin, 3000);
+            }
+        }
+
+        $("loginBtn").addEventListener("click", async () => {
+            qrModal.hidden = false;
+            qrImage.removeAttribute("src");
+            qrHint.textContent = "正在获取二维码…";
+            try {
+                const ticket = await FQPC.account.startQr();
+                qrImage.src = ticket.qr;
+                qrHint.textContent = ticket.message || "请使用番茄小说 App 或抖音扫码";
+                pollLogin();
+            } catch (error) {
+                qrHint.textContent = error.message;
+            }
+        });
+
+        $("qrClose").addEventListener("click", () => {
+            qrModal.hidden = true;
+            window.clearTimeout(qrTimer);
+        });
+
+        $("logoutBtn").addEventListener("click", async () => {
+            if (!window.confirm("退出后本机将不再同步云端书架与进度，确定退出？")) return;
+            try {
+                await FQPC.account.logout();
+                paintAccount({ logged_in: false });
+                FQPC.toast("已退出登录");
+            } catch (error) {
+                FQPC.toast(error.message);
+            }
+        });
+
+        $("syncBtn").addEventListener("click", syncNow);
+
         $("versionValue").textContent = `v${FQPC.version}`;
         $("homeValue").textContent = "见启动日志中的「runtime dir」";
         paintShelf();
+        refreshAccount();
     </script>
 </body>
 </html>

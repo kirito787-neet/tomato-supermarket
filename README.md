@@ -1,7 +1,7 @@
 # 番茄超市
 
 <p align="center">
-  <img src="assets/readme/hero.png" alt="番茄超市：WINDOWS 桌面客户端，单个 exe 免安装，11.4 MB，Windows 10 / 11" width="900">
+  <img src="assets/readme/hero.png" alt="番茄超市：WINDOWS 桌面客户端，单个 exe 免安装，11.8 MB，Windows 10 / 11" width="900">
 </p>
 
 番茄小说的 **Windows 桌面客户端**。单个 exe，双击即用——**小说 · 听书 · 短剧 · 漫剧 · 漫画**，一个客户端全都要。
@@ -31,7 +31,7 @@
 </tr>
 <tr>
 <td width="50%" valign="top"><img src="assets/readme/screens/05-comic.webp" alt="漫画阅读页：整页画面" width="100%"><br><sub><b>漫画</b>——图片解密后本地提供，按章翻页</sub></td>
-<td width="50%" valign="top"><img src="assets/readme/screens/08-library.webp" alt="书架页：继续阅读、最近浏览与收藏" width="100%"><br><sub><b>书架</b>——继续阅读 / 最近浏览 / 收藏，本地保存</sub></td>
+<td width="50%" valign="top"><img src="assets/readme/screens/08-library.webp" alt="书架页：继续阅读、最近浏览与收藏" width="100%"><br><sub><b>书架</b>——继续阅读 / 最近浏览 / 收藏，本地保存，可扫码同步</sub></td>
 </tr>
 </table>
 
@@ -54,11 +54,12 @@
 | 短剧 / 漫剧 | 选流播放（自动过滤不支持的编码，同画质优先 h264） |
 | 漫画 | 图片解密后本地提供，按章翻页 |
 | 书架 | 继续阅读 / 最近浏览 / 收藏，本地保存，标题懒加载 |
+| 账号同步 | 可选：番茄小说 App 扫码登录，同步云端书架与阅读进度 |
 | 设置 | 主题、正文字号、行距、音量、倍速、自动下一章 |
 
 移动端精简版砍掉的短剧、听书、漫剧，这里都补齐了。
 
-**只有内容消费，没有登录与社交写入**——与 Android 版范围一致：没有追剧、点赞、分享等写操作。
+**以内容消费为主，账号功能可选且只做书架与进度同步**——没有追剧、点赞、分享等社交写入。
 
 ### 桌面端重新设计过，不是手机页面放大
 
@@ -79,26 +80,35 @@
 | `F11` | 全屏 |
 | `Esc` | 退出全屏，或唤回沉浸页的界面元素 |
 
+### 账号同步（可选）
+
+设置 → 番茄账号 → 扫码登录，用番茄小说或抖音 App 扫二维码并确认。登录后：
+
+- 云端书架并入「我的收藏」，带封面与作者；
+- 云端阅读进度较新时覆盖本地进度，「继续阅读」直接跳到对应章节；
+- 在详情页收藏 / 取消收藏、阅读时翻章，都会同步回云端；
+- 退出登录只清本机会话，不影响手机上的书架和进度。
+
 ---
 
 ## 快速开始
 
 ### 1. 下载
 
-从 [Releases v1.0.1](https://github.com/kirito787-neet/tomato-supermarket/releases/tag/v1.0.1) 下载 **`tomato-supermarket-v1.0.1.exe`**。双击运行后，窗口标题和任务栏显示的产品名是 **番茄超市**。
+从 [Releases v1.1.0](https://github.com/kirito787-neet/tomato-supermarket/releases/tag/v1.1.0) 下载 **`tomato-supermarket-v1.1.0.exe`**。双击运行后，窗口标题和任务栏显示的产品名是 **番茄超市**。
 
 ### 2. 双击运行
 
 把 exe 复制到任意目录（U 盘、桌面、只读共享都可以），双击即可。**没有安装步骤、没有服务、没有依赖目录。**
 
-首次启动会在 `%LOCALAPPDATA%\fqapp-pc` 建立数据目录，之后所有状态（书架、收藏、阅读进度）都在那里。删掉那个目录就等于完全卸载。
+首次启动会在 `%LOCALAPPDATA%\fqapp-pc` 建立数据目录，之后所有状态（书架、收藏、阅读进度、可选的登录会话）都在那里。删掉那个目录就等于完全卸载。
 
 ### 3. 校验下载
 
 Release 里同时提供 `SHA256SUMS`，其中的文件名与资产名一致：
 
 ```powershell
-Get-FileHash .\tomato-supermarket-v1.0.1.exe -Algorithm SHA256
+Get-FileHash .\tomato-supermarket-v1.1.0.exe -Algorithm SHA256
 # 与 SHA256SUMS 里的值一致即未被篡改
 ```
 
@@ -172,7 +182,7 @@ cargo test --offline -p fqapi_core   # 核心协议与回归测试
 .\tools\check-format.ps1              # rustfmt 覆盖检查
 ```
 
-`fqapi_core` 当前 **161 项通过**。另有 6 项用例需要 Windows 开发者模式（创建符号链接需 `SeCreateSymbolicLinkPrivilege`），未开启时以 `os error 1314` 失败——这是环境限制，不是回归。
+`fqapi_core` 当前 **181 项通过**。另有 6 项用例需要 Windows 开发者模式（创建符号链接需 `SeCreateSymbolicLinkPrivilege`），未开启时以 `os error 1314` 失败——这是环境限制，不是回归。
 
 ---
 
@@ -182,7 +192,8 @@ cargo test --offline -p fqapi_core   # 核心协议与回归测试
 - **设备池明文存储。** Android 版用 Keystore 里的密钥加密设备池，PC 版没有接入 DPAPI，核心会在日志里提示 `saving device pool unencrypted`。设备身份存放在 `%LOCALAPPDATA%\fqapp-pc\config\device_pool.json`，属于本机用户数据。
 - **听书目前走语音合成。** 上游的音频播放接口会返回 `invalid aid`，拿不到音频流；听书改为用系统语音合成朗读上游提供的带时间戳脚本，效果与安卓端的系统 TTS 一致，但音色取决于系统里安装的中文语音包。
 - **部分推荐频道上游可能返回空。** 书城、听书、看剧、漫画频道内容稳定；小说与经典频道是否可用取决于番茄当前的 `tab_type` 配置，页面会提示「这个频道暂时没有内容」而不是转圈。
-- **仅内容消费，不提供登录与社交写入。** 与 Android 版范围一致。
+- **账号同步需要扫码。** 登录走番茄网页版 passport 的二维码通道，用番茄小说或抖音 App 扫码确认；不支持手机号验证码（passport 短信通道需要滑块验证，桌面端无法稳定完成）。登录会话保存在 `%LOCALAPPDATA%\fqapp-pc\account.json`，与设备池一样属于本机用户数据；退出登录会删除该会话。
+- **账号同步只覆盖小说书架与阅读进度。** 云端书架并入本地收藏，阅读进度按时间戳取较新的一份；听书、短剧、漫画仍只保存在本地。
 
 ---
 

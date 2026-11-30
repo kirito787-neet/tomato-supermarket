@@ -137,7 +137,8 @@ pub async fn dispatch(server: &Server, req: &Request) -> Response {
 
     // --- Web UI static files and API bridge ---
     if path.starts_with("/api/") && !path.starts_with("/api/v1/") {
-        return crate::endpoints::webui::handle(server, path, &Params::parse(&req.query)).await;
+        let params = Params::parse(&req.query);
+        return crate::endpoints::webui::handle(server, path, &req.method, &params).await;
     }
 
     if let Some(rest) = path.strip_prefix("/assets/") {

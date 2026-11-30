@@ -22,7 +22,7 @@
     const THEME_KEY = "novelapi_theme_v4"; // shared with the original pages
     const SHELF_KEY = "fqpc_shelf_v1";
     const PREFS_KEY = "fqpc_prefs_v1";
-    const VERSION = "1.0.1";
+    const VERSION = "1.1.0";
 
     const PAGES = {
         "/index.html": { key: "home", chrome: "app", title: "发现" },
@@ -88,6 +88,13 @@
         writeRaw(key, JSON.stringify(value));
     }
 
+    /** Upstream timestamps are seconds, but tolerate milliseconds too. */
+    function toMillis(value) {
+        const n = Number(value) || 0;
+        if (!n) return 0;
+        return n > 1e12 ? n : n * 1000;
+    }
+
     const shelf = {
         data: readJSON(SHELF_KEY, { history: {}, favorites: {} }),
 
@@ -113,6 +120,64 @@
             return Boolean(this.all().favorites[this.key(entry)]);
         },
 
+        /** Merges the account sync payload. Cloud shelf books become local
+         *  favourites flagged `cloud`; cloud progress only replaces a local
+         *  record when its timestamp is newer. Returns the number of books
+         *  the server reported. */
+        mergeCloud(books) {
+            if (!Array.isArray(books) || !books.length) return 0;
+            const store = this.all();
+            for (const book of books) {
+                const id = String(book.book_id || "");
+                if (!id) continue;
+                const base = {
+                    source: "番茄",
+                    tab: "小说",
+                    id,
+                    title: book.title || "",
+                    author: book.author || "",
+                    cover: book.cover || "",
+                };
+                const key = this.key(base);
+                const favorite = store.favorites[key];
+                if (!favorite) {
+                    store.favorites[key] = Object.assign({}, base, {
+                        key,
+                        at: toMillis(book.add_shelf_time) || Date.now(),
+                        cloud: true,
+                    });
+                } else {
+                    favorite.cloud = true;
+                    if (base.title) favorite.title = base.title;
+                    if (base.author) favorite.author = base.author;
+                    if (base.cover) favorite.cover = base.cover;
+                }
+
+                const itemId = String(book.item_id || "");
+                if (!itemId || itemId === "0") continue;
+                const cloudAt = toMillis(book.read_timestamp);
+                const previous = store.history[key];
+                if (!previous || !previous.at || cloudAt > previous.at) {
+                    store.history[key] = Object.assign({}, previous || {}, {
+                        key,
+                        source: base.source,
+                        tab: base.tab,
+                        id: base.id,
+                        title: base.title || (previous && previous.title) || "",
+                        author: base.author || (previous && previous.author) || "",
+                        cover: base.cover || (previous && previous.cover) || "",
+                        chapter: itemId,
+                        chapterTitle: book.chapter_title || (previous && previous.chapterTitle) || "",
+                        index: Number(book.index) || 0,
+                        at: cloudAt || Date.now(),
+                        cloud: true,
+                    });
+                }
+            }
+            writeJSON(SHELF_KEY, store);
+            return books.length;
+        },
+
         /** Records a visit. Existing metadata is kept: the URL knows the id but
          *  not the title, and losing a known title on every revisit would empty
          *  the shelf of everything but ids. */
@@ -131,6 +196,7 @@
                 cover: entry.cover || prev.cover || "",
                 chapter: entry.chapter !== undefined ? entry.chapter : prev.chapter,
                 chapterTitle: entry.chapterTitle || prev.chapterTitle || "",
+                index: entry.index !== undefined ? entry.index : prev.index,
                 at: Date.now(),
             });
             writeJSON(SHELF_KEY, store);
@@ -142,10 +208,14 @@
             const store = this.all();
             const key = this.key(entry);
             const prev = store.history[key];
-            if (!prev) return;
-            if (entry.title) prev.title = entry.title;
-            if (entry.author) prev.author = entry.author;
-            if (entry.cover) prev.cover = entry.cover;
+            const favorite = store.favorites[key];
+            if (!prev && !favorite) return;
+            [prev, favorite].forEach((item) => {
+                if (!item) return;
+                if (entry.title) item.title = entry.title;
+                if (entry.author) item.author = entry.author;
+                if (entry.cover) item.cover = entry.cover;
+            });
             writeJSON(SHELF_KEY, store);
         },
 
@@ -258,6 +328,95 @@
         window.clearTimeout(toastTimer);
         toastTimer = window.setTimeout(() => toastEl.classList.remove("show"), ms || 2200);
     }
+
+    // -------------------------------------------------------------- account --
+
+    async function getJSON(url, options) {
+        const response = await fetch(url, Object.assign({ cache: "no-store" }, options || {}));
+        const text = await response.text();
+        let payload = null;
+        try {
+            payload = JSON.parse(text);
+        } catch (_) { /* The status line below still carries the failure. */ }
+        if (!response.ok || !payload || Number(payload.code) !== 200) {
+            throw new Error((payload && payload.message) || `HTTP ${response.status}`);
+        }
+        return payload.data;
+    }
+
+    const SYNC_AT_KEY = "fqpc_sync_at_v1";
+
+    const account = {
+        async status() {
+            return getJSON("/api/account/status");
+        },
+
+        async startQr() {
+            return getJSON("/api/account/qr/start", { method: "POST" });
+        },
+
+        async pollQr() {
+            return getJSON("/api/account/qr/poll");
+        },
+
+        async logout() {
+            return getJSON("/api/account/logout", { method: "POST" });
+        },
+
+        async sync() {
+            const data = await getJSON("/api/account/sync", { method: "POST" });
+            const count = shelf.mergeCloud(data.books || []);
+            try {
+                window.localStorage.setItem(SYNC_AT_KEY, String(Date.now()));
+            } catch (_) { /* The sync still happened; only the throttle is lost. */ }
+            return { count, at: Date.now() };
+        },
+
+        lastSync() {
+            try {
+                return Number(window.localStorage.getItem(SYNC_AT_KEY) || 0) || 0;
+            } catch (_) {
+                return 0;
+            }
+        },
+
+        /** Library-page convenience: refresh at most once every five minutes. */
+        async autoSync() {
+            const state = await this.status();
+            if (!state || !state.logged_in) return null;
+            const last = this.lastSync();
+            if (last && Date.now() - last < 5 * 60 * 1000) return null;
+            return this.sync();
+        },
+
+        /** Mirrors a favourite toggle to the cloud. Local state never waits on
+         *  the network, and a offline failure leaves the local shelf intact. */
+        setShelf(bookId, on) {
+            if (!bookId) return;
+            const action = on ? "add" : "remove";
+            fetch(`/api/account/shelf?action=${action}&book_id=${encodeURIComponent(bookId)}`, {
+                method: "POST",
+                cache: "no-store",
+            }).catch(() => { /* Offline: local shelf stays authoritative. */ });
+        },
+
+        /** Debounced so fast chapter flipping reports only the final chapter. */
+        reportProgress(bookId, itemId, index) {
+            if (!bookId || !itemId) return;
+            window.clearTimeout(this.progressTimer);
+            this.progressTimer = window.setTimeout(() => {
+                const query = new URLSearchParams({
+                    book_id: String(bookId),
+                    item_id: String(itemId),
+                    index: String(Number(index) || 0),
+                });
+                fetch(`/api/account/progress?${query.toString()}`, {
+                    method: "POST",
+                    cache: "no-store",
+                }).catch(() => { /* Offline: the local shelf still has it. */ });
+            }, 1500);
+        },
+    };
 
     // -------------------------------------------------------------- chrome --
 
@@ -537,6 +696,7 @@
     window.FQPC = Object.freeze({
         version: VERSION,
         shelf,
+        account,
         prefs,
         route,
         toast,

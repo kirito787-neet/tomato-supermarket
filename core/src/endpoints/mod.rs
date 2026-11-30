@@ -4,6 +4,7 @@
 //! adapter and the built-in Web UI all dispatch through it. Endpoint names and
 //! path matching are identical across all three dispatch paths.
 
+pub mod account;
 pub mod audio;
 pub mod author;
 pub mod base;
@@ -115,6 +116,7 @@ impl Params {
 pub struct Ctx {
     pub up: Arc<UpstreamClient>,
     pub pool: Arc<DevicePool>,
+    pub account: Arc<crate::account::AccountManager>,
     pub cfg: Arc<Config>,
     pub src_dir: String,
     pub web_dir: String,

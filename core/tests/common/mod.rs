@@ -129,10 +129,13 @@ pub async fn build_server_with_config(
         FilterManager::load_with_base(&filter_path.to_string_lossy(), &root.to_string_lossy())
             .expect("filters"),
     );
+    let account = fqapi_core::account::AccountManager::new(root.join("account.json"))
+        .expect("account manager");
 
     Arc::new(Server::new(Arc::new(Ctx {
         up: Arc::new(up),
         pool,
+        account,
         cfg: Arc::new(cfg),
         src_dir: root.join("src").to_string_lossy().into_owned(),
         web_dir: root.join("web").to_string_lossy().into_owned(),

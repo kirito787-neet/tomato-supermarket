@@ -427,6 +427,9 @@
             favoriteBtn.addEventListener("click", () => {
                 const entry = shelfEntry(null);
                 const on = FQPC.shelf.toggleFavorite(entry);
+                if (tab === "小说" && window.FQPC.account) {
+                    FQPC.account.setShelf(bookId, on);
+                }
                 paintFavorite(entry);
                 FQPC.toast(on ? "已加入收藏" : "已取消收藏");
             });
